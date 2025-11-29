@@ -32,16 +32,22 @@ int main()
 		exit(1);
 	}
 
-//	strcpy(send_msg.text, "login!");
-//	send_message(server_in_id, &send_msg);
+    // <========= Send JOIN message to server =======>
     send_msg.mtype = MSG_TYPE_JOIN;
     send_msg.pid = getpid();
     send_message(server_in_id, &send_msg);
 
-	// <========= Receive Response Message From Server ========> 
+	// <========= Receive response from server ========> 
 	receive_message(server_in_id, &recv_msg);
-	printf("message from server: %s\n",recv_msg.text);
-    printf("error code: %d\n", recv_msg.mtype);
+    if (recv_msg.mtype == MSG_TYPE_ERROR) {
+        printf("%s\n", recv_msg.text);      // error: too many users
+        exit(1);
+    } else if (recv_msg.mtype == MSG_TYPE_JOIN) {   // join successful
+       printf("good\n"); 
+    } else {
+        printf("Error: Unknown mtype\n");
+        exit(1);
+    }
 
 	return 0;
 }

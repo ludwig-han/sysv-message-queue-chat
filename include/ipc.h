@@ -17,4 +17,11 @@ typedef struct {
 	char text[MSG_SIZE];	// text message to send
 } msg;
 
+typedef struct {
+    pid_t pid;              // client's pid to make key(ftok) or identify
+    key_t key;              // just in case
+    int queue_id;           // msgid for msgsnd() to send msg
+    int isConnected;        // set if connected
+} ClientInfo;
+
 #endif

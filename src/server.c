@@ -8,19 +8,22 @@
 
 int main()
 {
-    msg msg_out[MAX_USER];      // Queue array for broadcast
+    ClientInfo clients[MAX_CLIENTS];
     int user_index = 0;         // number of users - 1
 
-	// For Receiving msg from Client
+    // To send msg to clients
+    msg msg_out; 
+
+	// To receive msg from clients
 	key_t key_in;
 	msg msg_in;
 
 
-	// For Sending Msg to Each Client
+	// To send msg to each clients
 	key_t key_out1, key_out2, key_out3;
 
 
-	// <=========== Create MSG Queue for Receive Msgs from Client ============>
+	// <=========== Create msg queue to receive msgs from client ============>
 	key_in = ftok(MSG_KEY_PATH, MSG_KEY_ID);
 	if (key_in == -1) {
 		perror("ftok failed");
@@ -33,20 +36,38 @@ int main()
 		exit(1);
 	}
 
-	// <============ Start Listening to Client =============>
+	// <============ Start listening to client =============>
 	while (1) {
 
 		receive_message(id_in, &msg_in);
 		
 		switch (msg_in.mtype) {
 			case MSG_TYPE_JOIN:
-				printf("Received msg\tmtype: %ld\tpid: %d\n", msg_in.mtype, msg_in.pid);
-//                if (user_index >= MAX_USER) {
+//				printf("Received msg\tmtype: %ld\tpid: %d\n", msg_in.mtype, msg_in.pid);
+                if (user_index >= MAX_CLIENTS) {
                     printf("Error: Too many users!\n");
-                    msg_in.mtype = MSG_TYPE_ERROR;
-                    strcpy(msg_in.text, "Error: Too many users!");
-                    send_message(id_in, &msg_in);
-//                }
+                    msg_out.mtype = MSG_TYPE_ERROR;
+                    strcpy(msg_out.text, "Error: Too many users!");
+                    send_message(id_in, &msg_out);
+                } else {
+                    int client = find_client(clients, msg_in.pid);
+                    if (client != -1) {     // pid already exists
+
+                    } else {
+                        clients[user_index].pid = msg_in.pid;
+                        clients[user_index].key = ftok(MSG_KEY_PATH, msg_in.pid);
+                        if (clients[user_index].key != -1) {        // key generate success
+                            
+                       } else {             // key generate fail
+                            perror("ftok error in JOIN");
+                            msg_out.mtype = MSG_TYPE_ERROR;
+                            strcpy(msg_out.text, "Error: ftok error in JOIN");
+                            send_message(id_in, &msg_out);
+ 
+                        }
+                    }
+
+                }
 
 				break;
 

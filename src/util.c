@@ -20,3 +20,10 @@ void perror_exit(const char *msg) {
 	perror(msg);
 	exit(EXIT_FAILURE);
 }
+
+int find_client(ClientInfo clients, pid_t pid) {
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        if (clients[i].pid == pid) return i;
+    }
+    return -1;
+}
