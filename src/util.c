@@ -1,7 +1,8 @@
 #include "util.h"
+#include <string.h>
 
 int send_message(int qid, void *msg) {
-	if (msgsnd(qid, msg, sizeof(msg) - sizeof(long), 0) == -1) {
+	if (msgsnd(qid, msg, sizeof(Msg) - sizeof(long), 0) == -1) {
 		perror("msgsnd failed");
 		return -1;
 	}
@@ -9,7 +10,7 @@ int send_message(int qid, void *msg) {
 }
 
 int receive_message(int qid, void *msg) {
-	if (msgrcv(qid, msg, sizeof(msg) - sizeof(long), 0, 0) == -1) {
+	if (msgrcv(qid, msg, sizeof(Msg) - sizeof(long), 0, 0) == -1) {
 		perror("msgrv failed");
 		return -1;
 	}
@@ -21,9 +22,23 @@ void perror_exit(const char *msg) {
 	exit(EXIT_FAILURE);
 }
 
-int find_client(ClientInfo clients, pid_t pid) {
+int find_client(ClientInfo* clients, pid_t pid) {
     for (int i = 0; i < MAX_CLIENTS; i++) {
         if (clients[i].pid == pid) return i;
     }
     return -1;
+}
+
+int unicast(ClientInfo* clients, int current_user_count, const char* text) {
+	for (int i = 0; i < current_user_count; i++) {
+		Msg msg_;
+		//msg_.pid = clients[i].pid;
+		strcpy(msg_.text, text);
+		msg_.mtype = MSG_TYPE_CHAT;
+		if (send_message(clients[i].qid, &msg_) == -1) {
+			perror("unicast");
+			return -1;
+		}
+	}
+	return 0;
 }

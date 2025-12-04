@@ -14,5 +14,7 @@ int receive_message(int qid, void *msg);
 
 void perror_exit(const char *msg);
 
-int find_client(ClientInfo clients, pid_t pid);
+int find_client(ClientInfo* clients, pid_t pid);
+
+int unicast(ClientInfo* clients, int user_index, const char* msg);
 #endif

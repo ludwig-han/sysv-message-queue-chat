@@ -9,19 +9,18 @@
 int main()
 {
     ClientInfo clients[MAX_CLIENTS];
-    int user_index = 0;         // number of users - 1
+	char text_[MSG_SIZE];
+    int current_user_count = 0;         // number of users
 
     // To send msg to clients
-    msg msg_out; 
+    Msg msg_out; 
 
 	// To receive msg from clients
 	key_t key_in;
-	msg msg_in;
+	Msg msg_in;
 
 
-	// To send msg to each clients
-	key_t key_out1, key_out2, key_out3;
-
+	printf("[BOOT] Server Starting...\n");
 
 	// <=========== Create msg queue to receive msgs from client ============>
 	key_in = ftok(MSG_KEY_PATH, MSG_KEY_ID);
@@ -29,49 +28,72 @@ int main()
 		perror("ftok failed");
 		exit(1);
 	}
+	printf("[BOOT] Key Generated.\n");
 
-	int id_in = msgget(key_in, IPC_CREAT | 0644);
-	if (id_in == -1) {
+	int queue_in = msgget(key_in, IPC_CREAT | 0644);
+	if (queue_in == -1) {
 		perror("msgget failed");
 		exit(1);
 	}
+	printf("[BOOT] Queue Generated.\n");
+	printf("[SERVER] Server has been openned successfully! Waiting users...\n");
 
 	// <============ Start listening to client =============>
 	while (1) {
 
-		receive_message(id_in, &msg_in);
+		receive_message(queue_in, &msg_in);
 		
 		switch (msg_in.mtype) {
 			case MSG_TYPE_JOIN:
-//				printf("Received msg\tmtype: %ld\tpid: %d\n", msg_in.mtype, msg_in.pid);
-                if (user_index >= MAX_CLIENTS) {
+                // Check if queue is full
+                if (current_user_count >= MAX_CLIENTS) {
                     printf("Error: Too many users!\n");
                     msg_out.mtype = MSG_TYPE_ERROR;
                     strcpy(msg_out.text, "Error: Too many users!");
-                    send_message(id_in, &msg_out);
-                } else {
-                    int client = find_client(clients, msg_in.pid);
-                    if (client != -1) {     // pid already exists
-
-                    } else {
-                        clients[user_index].pid = msg_in.pid;
-                        clients[user_index].key = ftok(MSG_KEY_PATH, msg_in.pid);
-                        if (clients[user_index].key != -1) {        // key generate success
-                            
-                       } else {             // key generate fail
-                            perror("ftok error in JOIN");
-                            msg_out.mtype = MSG_TYPE_ERROR;
-                            strcpy(msg_out.text, "Error: ftok error in JOIN");
-                            send_message(id_in, &msg_out);
- 
-                        }
-                    }
-
+                    send_message(msg_in.qid, &msg_out);
+                    break;
                 }
+
+                // Check if client already exists
+                int client = find_client(clients, msg_in.pid);
+                if (client != -1) {  
+                    printf("Error: pid already exists\n");
+                    msg_out.mtype = MSG_TYPE_ERROR;
+                    strcpy(msg_out.text, "Error: pid already exists");
+                    send_message(msg_in.qid, &msg_out);
+                    break;
+                }
+
+                // Check if key generated successfully
+                clients[current_user_count].pid = msg_in.pid;
+                clients[current_user_count].key = ftok(MSG_KEY_PATH, msg_in.pid);
+                if (clients[current_user_count].key == -1) {                         
+                    perror("ftok error in JOIN");
+                    msg_out.mtype = MSG_TYPE_ERROR;
+                    strcpy(msg_out.text, "Error: ftok error in JOIN");
+                    send_message(msg_in.qid, &msg_out);
+                    break;
+                }
+
+				// JOIN success process
+				msg_out.mtype = MSG_TYPE_SUCCESS;
+				clients[current_user_count].qid = msg_in.qid;
+				strcpy(msg_out.text, "Server joined successfully!");
+				send_message(clients[current_user_count].qid, &msg_out);
+				printf("[LOG] New client [%d] has joined the server.\n", clients[current_user_count].pid);
+				
+				// Unicast about new user
+				sprintf(text_, "[System] %d has joined!", clients[current_user_count].pid);
+				current_user_count++;
+				unicast(clients, current_user_count, text_);
+
 
 				break;
 
 			case MSG_TYPE_CHAT:
+				snprintf(text_, MSG_SIZE, "user%d: %s", (int)msg_in.pid, msg_in.text);
+				unicast(clients, current_user_count, text_);
+				printf("%s", text_);
 				break;
 
 			default:
